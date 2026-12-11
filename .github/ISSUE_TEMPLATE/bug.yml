@@ -1,0 +1,32 @@
+name: 버그
+description: 의도와 다르게 동작하는 문제
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 문제 설명
+      description: 어떤 문제가 발생하는지
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 재현 절차
+      value: |
+        1.
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 동작
+  - type: textarea
+    id: actual
+    attributes:
+      label: 실제 동작
+      description: 오류 메시지, 로그, 응답 등
+  - type: textarea
+    id: verification
+    attributes:
+      label: 검증 방법
+      description: 수정 후 문제가 해결되었음을 확인하는 방법
