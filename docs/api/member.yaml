@@ -1,0 +1,49 @@
+openapi: 3.1.0
+info:
+  title: Coupon Service API — 회원
+  version: 0.1.0
+  description: 회원 정보 API. 공통 오류 형식과 보안 스키마는 `common.yaml`을 따른다.
+tags:
+  - name: member
+    description: 회원 정보
+paths:
+  /api/v1/members/me:
+    get:
+      tags: [member]
+      operationId: getMyInfo
+      summary: 내 정보 조회
+      description: 현재 세션의 회원 정보를 반환한다. 프론트엔드의 로그인 상태 확인에도 사용한다.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 조회 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthenticated'
+components:
+  securitySchemes:
+    sessionCookie:
+      $ref: './common.yaml#/components/securitySchemes/sessionCookie'
+  schemas:
+    Member:
+      type: object
+      required: [id, email, role]
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+          description: 정규화된 이메일 (앞뒤 공백 제거, 소문자)
+        role:
+          type: string
+          enum: [USER, ADMIN]
+      example:
+        id: 1
+        email: user@example.com
+        role: USER
