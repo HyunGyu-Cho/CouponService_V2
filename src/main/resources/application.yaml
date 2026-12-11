@@ -2,10 +2,13 @@ spring:
   application:
     name: CouponService_V2
 
+  config:
+    import: optional:file:.env[.properties]
+
   datasource:
     url: jdbc:mysql://127.0.0.1:3308/coupon_db
     username: coupon
-    password: ${DB_PASSWORD:test1234}
+    password: ${DB_PASSWORD}
 
   jpa:
     hibernate:
