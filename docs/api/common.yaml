@@ -23,6 +23,16 @@ components:
       description: |
         서버 세션 ID 쿠키. `HttpOnly`, `SameSite=Lax`를 적용하고 운영 환경에서는 `Secure`를 적용한다.
         유휴 상태가 30분 지나면 세션이 만료된다.
+  parameters:
+    XsrfToken:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: |
+        CSRF 토큰. 상태를 바꾸는 모든 요청에 필요하다.
+        `XSRF-TOKEN` 쿠키 값을 그대로 넣는다. 쿠키가 없으면 먼저 `GET /api/v1/auth/csrf`를 호출한다.
+      schema:
+        type: string
   schemas:
     Problem:
       type: object
