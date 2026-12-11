@@ -1,0 +1,8 @@
+# 테스트 전용 설정. classpath:/config/ 는 classpath:/ 보다 우선 적용된다.
+# 테스트가 실수로 개발 DB(127.0.0.1:3308/coupon_db)에 접속하지 않도록 접속할 수 없는 주소로 덮어쓴다.
+# 실제 테스트 DB 연결 정보는 TestcontainersConfiguration 의 @ServiceConnection 이 제공한다.
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:1/use_testcontainers
+    username: unused
+    password: unused
