@@ -6,4 +6,4 @@
 
 ### CI
 
-`main` 대상 PR마다 GitHub Actions가 `./gradlew test`를 실행하고, 이미 merge된 Flyway 마이그레이션 파일의 수정·삭제·이름 변경을 막는다. 스키마 변경은 새 마이그레이션 파일로 추가한다.
+`main` 대상 PR마다 GitHub Actions가 `./gradlew build`(컴파일, 테스트, 실행 jar 패키징)를 실행하고, 이미 merge된 Flyway 마이그레이션 파일의 수정·삭제·이름 변경을 막는다. 스키마 변경은 새 마이그레이션 파일로 추가한다.

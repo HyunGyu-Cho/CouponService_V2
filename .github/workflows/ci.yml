@@ -28,8 +28,8 @@ jobs:
         with:
           cache-provider: basic
 
-      - name: Run tests
-        run: ./gradlew test
+      - name: Build and test
+        run: ./gradlew build
 
   migration-immutability:
     name: migration-immutability
