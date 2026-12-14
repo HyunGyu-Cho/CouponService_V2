@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,6 +22,14 @@ public abstract class IntegrationTestSupport {
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
+
+    @LocalServerPort
+    private int port;
+
+    // 쿠키 저장소가 비어 있는 새 브라우저
+    protected TestBrowser newBrowser() {
+        return new TestBrowser(port);
+    }
 
     // 테스트마다 시작 전에 모든 테이블을 비운다 (flyway_schema_history 제외)
     @BeforeEach
