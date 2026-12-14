@@ -41,11 +41,15 @@
 **1. 통합 테스트는 모두 `IntegrationTestSupport`를 상속한다.**
 
 - 테스트 설정(`@SpringBootTest(webEnvironment = RANDOM_PORT)`, `@Import`)은 이 클래스에만 둔다.
+- 다른 테스트 클래스는 `@SpringBootTest`나 `@DataJpaTest` 같은 테스트 컨텍스트 어노테이션을 직접 쓰지 않는다.
 - 하위 클래스에서 쓰지 않는 것:
-  - `@MockitoBean`, `@TestPropertySource`, `@DynamicPropertySource`
+  - `@MockitoBean`, `@MockitoSpyBean`, `@TestBean`, `@TestPropertySource`, `@DynamicPropertySource`
   - `@ActiveProfiles`, `@DirtiesContext`, 추가 `@Import`
   - 클래스 단위 `@Transactional`
 - 테스트용 Bean(가짜 구현 등)은 `IntegrationTestConfiguration`에 `@Primary`로 둔다.
+- 이 규칙은 `IntegrationTestRulesTest`(ArchUnit)가 검사한다. 어기면 빌드가 실패한다.
+  - 추가 의존성: `testImplementation 'com.tngtech.archunit:archunit:1.5.1'` (Spring Boot BOM이 관리하지 않아 버전을 직접 고정)
+  - 규칙을 어겨도 다른 테스트는 통과하고 느려지기만 해서, 실행 가능한 검사로 막는다.
 
 **2. 각 테스트는 빈 DB에서 시작한다.**
 
@@ -87,4 +91,12 @@
   - `@BeforeEach` 제거 → 실패
   - 외래 키 검사 끄기 제거 → 실패
   - `finally`의 다시 켜기 제거 → 실패
-- 미검증: `flyway_schema_history` 제외. 아직 마이그레이션이 없어 기록이 0건이라 확인할 수 없다. 첫 마이그레이션이 생기는 #6 1단계에서 검증을 추가한다.
+
+`IntegrationTestRulesTest`가 규칙 1을 검사한다.
+
+- 뮤테이션 확인: 규칙을 어기는 임시 클래스 15개(직접 `@SpringBootTest`, `@DataJpaTest`, 금지 어노테이션별 하위 클래스)를 만들자 15개 모두 해당 규칙에 걸려 실패했다.
+- 검사하지 않는 것: 하위 클래스 안에 중첩 클래스로 둔 `@TestConfiguration`. Spring Boot 문서상 컨텍스트 설정에 추가되므로 컨텍스트를 늘릴 수 있다(실험으로 확인하지 않음). 아직 검사하지 않는다.
+
+미검증:
+
+- `flyway_schema_history` 제외. 아직 마이그레이션이 없어 기록이 0건이라 확인할 수 없다. 첫 마이그레이션이 생기는 #6 1단계에서 검증을 추가한다.

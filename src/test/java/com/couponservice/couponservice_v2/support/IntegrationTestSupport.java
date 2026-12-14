@@ -11,8 +11,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// 모든 통합 테스트의 부모 클래스 (근거: ADR 0003)
-// 하위 클래스에서 금지: @MockitoBean, @TestPropertySource, @DynamicPropertySource,
+// 모든 통합 테스트의 부모 클래스 (근거: ADR 0003, 규칙 검사: IntegrationTestRulesTest)
+// 하위 클래스에서 금지: @MockitoBean 등 Bean 교체, @TestPropertySource, @DynamicPropertySource,
 //                     @ActiveProfiles, @DirtiesContext, 추가 @Import, 클래스 단위 @Transactional
 // 테스트용 Bean은 IntegrationTestConfiguration에 @Primary로 둔다
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
