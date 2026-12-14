@@ -2,6 +2,7 @@ package com.couponservice.couponservice_v2.auth;
 
 import com.couponservice.couponservice_v2.member.MemberResponse;
 import com.couponservice.couponservice_v2.member.MemberService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -21,7 +22,7 @@ class AuthController {
 
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
-    MemberResponse signup(@RequestBody SignupRequest request) {
+    MemberResponse signup(@Valid @RequestBody SignupRequest request) {
         return MemberResponse.from(memberService.signup(request.email(), request.password()));
     }
 

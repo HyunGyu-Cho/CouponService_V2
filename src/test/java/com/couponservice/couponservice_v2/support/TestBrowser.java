@@ -18,6 +18,7 @@ public class TestBrowser {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String CSRF_COOKIE = "XSRF-TOKEN";
     private static final String CSRF_HEADER = "X-XSRF-TOKEN";
+    private static final String JSON_TYPE = "application/json";
 
     private final URI baseUri;
     private final CookieManager cookieManager = new CookieManager();
@@ -30,11 +31,17 @@ public class TestBrowser {
 
     // 프론트엔드 규칙(PRD §9.6): XSRF-TOKEN 쿠키가 없으면 먼저 GET /api/v1/auth/csrf
     public Response signup(String email, String password) {
-        return post("/api/v1/auth/signup", Map.of("email", email, "password", password), true);
+        return post("/api/v1/auth/signup", JSON_TYPE, signupJson(email, password), true);
     }
 
     public Response signupWithoutCsrfToken(String email, String password) {
-        return post("/api/v1/auth/signup", Map.of("email", email, "password", password), false);
+        return post("/api/v1/auth/signup", JSON_TYPE, signupJson(email, password), false);
+    }
+
+    // 본문을 그대로 보낸다: null 필드, 깨진 JSON, JSON 이스케이프로만 보낼 수 있는 짝 없는 서로게이트는 직렬화로 만들 수 없다
+    // CSRF 토큰은 signup()과 같은 규칙으로 붙인다
+    public Response post(String path, String contentType, String rawBody) {
+        return post(path, contentType, rawBody, true);
     }
 
     public Response get(String path) {
@@ -48,10 +55,14 @@ public class TestBrowser {
                 .findFirst();
     }
 
-    private Response post(String path, Object body, boolean withCsrfToken) {
+    private static String signupJson(String email, String password) {
+        return JSON.writeValueAsString(Map.of("email", email, "password", password));
+    }
+
+    private Response post(String path, String contentType, String body, boolean withCsrfToken) {
         HttpRequest.Builder request = HttpRequest.newBuilder(baseUri.resolve(path))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)));
+                .header("Content-Type", contentType)
+                .POST(HttpRequest.BodyPublishers.ofString(body));
         if (withCsrfToken) {
             request.header(CSRF_HEADER, csrfToken());
         }
@@ -68,7 +79,8 @@ public class TestBrowser {
     private Response send(HttpRequest.Builder request) {
         try {
             HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
-            return new Response(response.statusCode(), response.body());
+            return new Response(response.statusCode(),
+                    response.headers().firstValue("Content-Type").orElse(null), response.body());
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } catch (InterruptedException e) {
@@ -77,7 +89,7 @@ public class TestBrowser {
         }
     }
 
-    public record Response(int status, String body) {
+    public record Response(int status, String contentType, String body) {
 
         public JsonNode json() {
             return JSON.readTree(body);
