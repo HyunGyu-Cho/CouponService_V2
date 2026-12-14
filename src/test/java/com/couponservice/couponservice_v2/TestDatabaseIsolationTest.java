@@ -2,26 +2,19 @@ package com.couponservice.couponservice_v2;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.couponservice.couponservice_v2.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.ConnectionCallback;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * 테스트가 개발 DB가 아닌 테스트 전용 MySQL 8.4에 접속하고, 그 스키마를 Flyway가 만들었는지 확인한다.
  */
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
-class TestDatabaseIsolationTest {
+class TestDatabaseIsolationTest extends IntegrationTestSupport {
 
     private static final int DEV_DB_PORT = 3308;
     private static final String DEV_DB_NAME = "coupon_db";
 
-    @Autowired
-    JdbcTemplate jdbcTemplate;
-
+    // 개발 환경의 DB로 연결되어있지 않나 확인하는 검사
     @Test
     void connectsToTestDatabaseNotDevDatabase() {
         String url = jdbcTemplate.execute(
@@ -32,6 +25,7 @@ class TestDatabaseIsolationTest {
         assertThat(database).isNotEqualTo(DEV_DB_NAME);
     }
 
+    // MySQL 8.4를 쓰고 있는게 맞는지 검사
     @Test
     void usesMySql84() {
         String version = jdbcTemplate.queryForObject("SELECT VERSION()", String.class);
