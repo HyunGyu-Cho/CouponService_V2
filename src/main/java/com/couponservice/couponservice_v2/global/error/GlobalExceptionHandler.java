@@ -28,6 +28,12 @@ class GlobalExceptionHandler {
         return problem(ProblemResponse.of(ErrorCode.VALIDATION_FAILED, "요청 본문을 읽을 수 없습니다.", List.of()));
     }
 
+    @ExceptionHandler(BusinessException.class)
+    ResponseEntity<ProblemResponse> handleBusiness(BusinessException exception) {
+        ErrorCode errorCode = exception.getErrorCode();
+        return problem(ProblemResponse.of(errorCode, errorCode.getDetail(), null));
+    }
+
     private ResponseEntity<ProblemResponse> problem(ProblemResponse body) {
         return ResponseEntity.status(body.status())
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
