@@ -77,6 +77,16 @@ class DatabaseCleanupTest extends IntegrationTestSupport {
         }
     }
 
+    // 정리 직후에도 마이그레이션 기록은 남아 있어야 한다 (정리 대상에서 제외)
+    @Test
+    @Order(4)
+    void flywaySchemaHistoryIsNotCleaned() {
+        Integer appliedV1 = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE version = '1' AND success = 1", Integer.class);
+
+        assertThat(appliedV1).isEqualTo(1);
+    }
+
     @AfterAll
     void dropProbeTables() {
         jdbcTemplate.execute("ALTER TABLE cleanup_probe_a DROP FOREIGN KEY fk_cleanup_probe_a_b");
