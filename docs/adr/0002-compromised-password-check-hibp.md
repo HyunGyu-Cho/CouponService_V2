@@ -11,10 +11,10 @@ PRD §3은 흔하거나 유출된 비밀번호를 차단하도록 요구한다. 
 ## 결정
 
 - HIBP(Have I Been Pwned) Pwned Passwords API를 사용한다.
-- Spring Security 7.2.0의 `CompromisedPasswordChecker` 인터페이스와 `HaveIBeenPwnedRestApiPasswordChecker` 구현체를 사용한다. 새 라이브러리는 추가하지 않는다.
+- Spring Security 7.2.0의 `CompromisedPasswordChecker` 인터페이스를 사용한다. 새 라이브러리는 추가하지 않는다. (구현체는 아래 "추가 결정"에서 직접 구현으로 바꿨다.)
 - 비밀번호 SHA-1 해시의 앞 5자리만 전송한다(k-익명성). 비밀번호 원문이나 전체 해시는 외부로 보내지 않는다.
 - 회원가입과 관리자 초기 생성 시 검사한다.
-- HIBP 장애나 타임아웃 시 가입을 허용하고 경고 로그를 남긴다(fail-open). 로그에는 비밀번호 정보를 포함하지 않는다. 타임아웃 값은 구현 시 정한다.
+- HIBP 장애나 타임아웃 시 가입을 허용하고 경고 로그를 남긴다(fail-open). 로그에는 비밀번호 정보를 포함하지 않는다. 타임아웃 값은 아래 "추가 결정"에서 정했다.
 - 자동화 테스트는 HIBP를 호출하지 않고 가짜 `CompromisedPasswordChecker`를 사용한다.
 - 부하 테스트용 회원 데이터는 회원가입 API가 아닌 SQL로 적재한다.
 
@@ -31,4 +31,45 @@ PRD §3은 흔하거나 유출된 비밀번호를 차단하도록 요구한다. 
 - 외부 서비스(`api.pwnedpasswords.com`)에 의존하며, 서버에서 외부로 나가는 네트워크 연결이 필요하다.
 - 회원가입 응답 시간에 외부 호출 지연이 더해진다.
 - fail-open으로 인해 HIBP 장애 동안에는 유출된 비밀번호로 가입할 수 있다. 이 위험은 PRD §10에 기록했다.
-- `HaveIBeenPwnedRestApiPasswordChecker`가 오류나 타임아웃을 만났을 때의 기본 동작은 아직 확인하지 않았다. 구현 전에 확인하고 fail-open이 되도록 설정한다.
+- `HaveIBeenPwnedRestApiPasswordChecker`의 오류·타임아웃 동작은 구현 전에 실험으로 확인했다. 결과와 그에 따른 결정은 아래 "추가 결정"에 기록한다.
+
+## 추가 결정 (#6, 2026-12-14): 직접 구현과 타임아웃
+
+### 실험으로 확인한 사실
+
+Spring Security 7.2.0의 `HaveIBeenPwnedRestApiPasswordChecker`를 `127.0.0.1`의 가짜 서버에 연결해 확인했다. 실제 HIBP는 호출하지 않았다.
+
+- 연결 거부, 연결·응답 헤더·본문 타임아웃, 404·429·500·503, 형식이 이상한 200 응답 모두 예외 없이 "유출 아님"을 반환한다. fail-open이 기본 동작이다.
+- 기본 `RestClient`에는 타임아웃이 없다. 응답 헤더를 보내지 않는 서버에 8초 넘게 대기했다.
+- `HttpClient.connectTimeout`과 `JdkClientHttpRequestFactory.setReadTimeout`을 1초로 주면 연결 1207ms, 헤더 지연 1166ms, 본문 지연 1177ms에 끝났다. 읽기 타임아웃은 본문을 다 받을 때까지 적용된다.
+- 실패 시 `ERROR` 로그에 예외 전체를 남긴다. 네트워크 오류·타임아웃 때는 예외 메시지의 요청 URL에 비밀번호 SHA-1 앞 5자리가 들어간다.
+- `CompromisedPasswordChecker` Bean이 있고 `UserDetailsService` Bean도 있으면, Spring Security가 이 Bean을 로그인 처리기(`DaoAuthenticationProvider`)에 자동으로 연결한다(`InitializeUserDetailsBeanManagerConfigurer`, 소스로 확인).
+
+### 결정
+
+- `CompromisedPasswordChecker`를 직접 구현한다(`HibpCompromisedPasswordChecker`).
+  - SHA-1 앞 5자리로 `GET /range/{prefix}`를 호출하고, 응답 줄이 `나머지 35자:`로 시작하는지 대소문자를 맞춰 비교한다.
+  - `RestClientException`이면 `WARN` 한 줄을 남기고 "유출 아님"을 반환한다. 로그에는 예외 클래스 이름만 남기고 메시지(요청 URL 포함)는 남기지 않는다.
+  - 서비스 이름을 `User-Agent`로 보낸다. HIBP 허용 사용 규칙이 API를 쓰는 주체를 밝히도록 요구한다.
+- 타임아웃: 연결 2초, 읽기 3초. 최악의 경우 약 5초 뒤 fail-open으로 가입이 진행된다. 환경마다 다르게 줄 필요가 없어 코드 상수로 둔다.
+- 검사 위치: `MemberService.signup` 안, BCrypt 전. 입력 검증 → 유출 검사 → BCrypt → INSERT 순서다. 거부할 비밀번호에 해시 계산을 쓰지 않고, 검사 동안 DB 커넥션을 잡지 않는다.
+- 통합 테스트는 `IntegrationTestConfiguration`의 `@Primary` 가짜 구현을 쓴다. 상태가 없고, 정해 둔 접두사로 시작하는 비밀번호만 유출로 판정한다.
+
+### 근거
+
+- 로그의 해시 앞 5자리는 비밀번호 정보다. DB(BCrypt 해시)와 로그가 함께 유출되고 가입 시각으로 로그와 계정을 연결할 수 있으면, 공격자는 후보 비밀번호를 SHA-1로 먼저 걸러 BCrypt 계산량을 약 2^20분의 1로 줄일 수 있다.
+- 라이브러리 구현은 실패를 반환값으로 알려 주지 않는다. 그래서 감싸는 방식으로는 로그를 바꿀 수 없다.
+
+### 검토한 대안
+
+- 라이브러리 구현에 요청 인터셉터(경고 로그)를 붙이고 라이브러리 로거를 끈다: 본문을 읽다가 난 타임아웃은 인터셉터 밖에서 발생해 로그가 하나도 남지 않는다. 로그 설정이 yaml에 있어 Spring 없는 테스트로 검증할 수 없다.
+- 라이브러리 구현을 그대로 쓰고 위험을 수용한다: PRD §9.5 "로그에는 비밀번호 정보를 포함하지 않는다"를 바꿔야 한다.
+
+### 남은 사항
+
+- 형식이 이상한 200 응답은 로그 없이 "유출 아님"으로 처리된다. API 형식이 바뀌면 검사가 조용히 꺼질 수 있다. 이 위험은 수용한다.
+- 연결 타임아웃은 자동화 테스트로 고정하지 못했다. 응답 없는 주소는 실행 환경마다 동작이 달라 불안정하다. 실험(위 1207ms)으로만 확인했다.
+- 자동화 테스트는 실제 HIBP를 호출하지 않는다. 테스트는 HIBP 문서의 응답 형식을 흉내 낸 가짜 서버를 쓴다.
+  - 실제 HIBP는 2026-12-15에 운영과 같은 설정(`SecurityConfig`의 Bean)으로 한 번 수동 확인했다: `password` → 유출(1285ms), 무작위 UUID → 유출 아님(57ms), 경고 로그 없음.
+  - 첫 요청은 1285ms로 두 번째보다 크게 느렸다. 연결 수립(DNS·TCP·TLS)과 JVM 초기화가 포함된 것으로 보이나 내역은 측정하지 않았다(추정). 네트워크가 느린 환경에서는 첫 요청이 타임아웃으로 fail-open될 수 있다(추정).
+- 로그인 시 검사 여부는 #6 3단계에서 정한다.

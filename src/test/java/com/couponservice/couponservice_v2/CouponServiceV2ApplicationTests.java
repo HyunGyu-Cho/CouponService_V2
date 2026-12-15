@@ -1,12 +1,9 @@
 package com.couponservice.couponservice_v2;
 
+import com.couponservice.couponservice_v2.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
-class CouponServiceV2ApplicationTests {
+class CouponServiceV2ApplicationTests extends IntegrationTestSupport {
 
     @Test
     void contextLoads() {
