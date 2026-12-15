@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, null),
+    PASSWORD_COMPROMISED(HttpStatus.BAD_REQUEST, "유출된 적이 있는 비밀번호입니다. 다른 비밀번호를 사용해 주세요."),
     MEMBER_EMAIL_DUPLICATED(HttpStatus.CONFLICT, "이미 가입된 이메일입니다.");
 
     private final HttpStatus status;

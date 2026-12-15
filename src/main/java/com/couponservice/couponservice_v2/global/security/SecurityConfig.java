@@ -1,9 +1,11 @@
 package com.couponservice.couponservice_v2.global.security;
 
 import jakarta.servlet.DispatcherType;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.password.CompromisedPasswordChecker;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
@@ -12,6 +14,10 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
+
+    private static final String HIBP_BASE_URL = "https://api.pwnedpasswords.com";
+    private static final Duration HIBP_CONNECT_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration HIBP_READ_TIMEOUT = Duration.ofSeconds(3);
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) {
@@ -33,5 +39,11 @@ class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+
+    // 유출 비밀번호 검사 (ADR 0002). 최악의 경우 약 5초 뒤 fail-open
+    @Bean
+    CompromisedPasswordChecker compromisedPasswordChecker() {
+        return new HibpCompromisedPasswordChecker(HIBP_BASE_URL, HIBP_CONNECT_TIMEOUT, HIBP_READ_TIMEOUT);
     }
 }

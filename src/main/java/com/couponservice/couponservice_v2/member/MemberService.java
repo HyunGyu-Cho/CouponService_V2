@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.authentication.password.CompromisedPasswordChecker;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -18,10 +19,15 @@ public class MemberService {
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CompromisedPasswordChecker compromisedPasswordChecker;
 
-    // @Transactional을 걸지 않는다: BCrypt 계산(느린 해시) 동안 DB 커넥션을 잡지 않기 위해서다
+    // @Transactional을 걸지 않는다: HIBP 호출(외부 HTTP)과 BCrypt 계산 동안 DB 커넥션을 잡지 않기 위해서다
     // INSERT는 save()가 여는 트랜잭션 안에서 실행된다
     public Member signup(String normalizedEmail, String rawPassword) {
+        // BCrypt 전에 검사한다: 거부할 비밀번호에 해시 계산을 쓰지 않는다
+        if (compromisedPasswordChecker.check(rawPassword).isCompromised()) {
+            throw new BusinessException(ErrorCode.PASSWORD_COMPROMISED);
+        }
         String passwordHash = passwordEncoder.encode(rawPassword);
         try {
             return memberRepository.save(Member.signup(normalizedEmail, passwordHash));
